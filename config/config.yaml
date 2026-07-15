@@ -1,0 +1,49 @@
+project:
+  name: DeepStone
+  title: "AI-Based Kidney Stone Detection and Quantitative Assessment"
+  version: "0.1.0"
+
+dataset:
+  kaggle_slug: "nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone"
+  kaggle_detection_slug: "safurahajiheidari/kidney-stone-images"
+  target_classes:
+    - normal
+    - cyst
+    - tumor
+    - stone
+  stone_focus_class: stone
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  preprocessed_dir: "data/preprocessed"
+  stats_dir: "outputs/statistics"
+
+split:
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  random_seed: 42
+  stratify: true
+
+preprocessing:
+  target_size: [512, 512]
+  normalize: true
+  denoise: true
+  enhance_contrast: true
+  crop_roi: false
+  pixel_range: [0.0, 1.0]
+
+augmentation:
+  enabled: true
+  rotation_limit: 25
+  horizontal_flip: true
+  vertical_flip: true
+  brightness_limit: 0.2
+  zoom_limit: 0.15
+  augment_per_train_image: 2
+
+ksci:
+  # Kidney Stone Complexity Index weights (Phase 4+)
+  size_weight: 0.35
+  shape_weight: 0.25
+  density_weight: 0.20
+  spatial_weight: 0.20
