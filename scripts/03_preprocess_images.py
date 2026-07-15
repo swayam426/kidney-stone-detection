@@ -19,7 +19,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from deepstone.config import load_config, get_path
-from deepstone.ksci import compute_ksci
 from deepstone.preprocessing import build_augmentation_pipeline, preprocess_image
 from deepstone.utils import ensure_dir, save_json
 
@@ -36,7 +35,7 @@ def process_split(
     aug_pipeline = build_augmentation_pipeline(cfg) if augment else None
     aug_per = cfg["augmentation"].get("augment_per_train_image", 2)
 
-    stats = {"processed": 0, "augmented": 0, "ksci_scores": []}
+    stats = {"processed": 0, "augmented": 0, "ksci_scores_removed": True}
 
     for class_dir in sorted(src_split_dir.iterdir()):
         if not class_dir.is_dir():
@@ -66,18 +65,8 @@ def process_split(
             cv2.imwrite(str(out_class / out_name), save_img)
             stats["processed"] += 1
 
-            if class_dir.name == "stone":
-                ksci = compute_ksci(save_img, weights=(
-                    cfg["ksci"]["size_weight"],
-                    cfg["ksci"]["shape_weight"],
-                    cfg["ksci"]["density_weight"],
-                    cfg["ksci"]["spatial_weight"],
-                ))
-                stats["ksci_scores"].append({
-                    "file": out_name,
-                    "ksci": round(ksci.score, 2),
-                    "circularity": round(ksci.circularity, 3),
-                })
+            # NOTE: KSCI is computed in Phase 6/7 from segmentation masks
+            # (scripts/08_extract_features_ksci.py), not from raw class images.
 
             if augment and aug_pipeline:
                 for j in range(aug_per):

@@ -20,3 +20,15 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+# --- Phases 4-8 additions ---
+data/binary/
+data/segmentation/
+outputs/models/
+outputs/reports/
+outputs/statistics/seg_previews/
+*.pt
+*.pth
+# frontend
+frontend/node_modules/
+frontend/dist/

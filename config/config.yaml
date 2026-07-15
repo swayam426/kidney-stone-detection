@@ -1,7 +1,7 @@
 project:
   name: DeepStone
   title: "AI-Based Kidney Stone Detection and Quantitative Assessment"
-  version: "0.1.0"
+  version: "0.2.0"
 
 dataset:
   kaggle_slug: "nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone"
@@ -41,9 +41,81 @@ augmentation:
   zoom_limit: 0.15
   augment_per_train_image: 2
 
+# ---------------------------------------------------------------------------
+# Phase 4 - Binary classification (Stone vs Non-Stone)
+# ---------------------------------------------------------------------------
+classification:
+  mode: binary                 # binary => {stone, non_stone}; four_class => original labels
+  binary_classes:
+    - non_stone
+    - stone
+  # Which of the four source classes collapse into "non_stone"
+  non_stone_source:
+    - normal
+    - cyst
+    - tumor
+  binary_processed_dir: "data/binary/processed"
+  binary_preprocessed_dir: "data/binary/preprocessed"
+  backbone: resnet18           # resnet18 | resnet34 | efficientnet_b0 | mobilenet_v3
+  pretrained: true
+  input_size: [224, 224]
+  num_classes: 2
+  batch_size: 32
+  epochs: 25
+  lr: 0.0003
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  class_weights: auto          # auto | none | [w_nonstone, w_stone]
+  checkpoint_dir: "outputs/models/classifier"
+
+# ---------------------------------------------------------------------------
+# Phase 5 - Segmentation (U-Net) - uses the stone-mask dataset (image/label)
+# ---------------------------------------------------------------------------
+segmentation:
+  # Point this at the extracted stone-mask dataset with image/ and label/ folders.
+  source_dir: "data/segmentation/raw"
+  image_subdir: "image"
+  label_subdir: "label"
+  processed_dir: "data/segmentation/processed"
+  mask_threshold: 0            # any label pixel > threshold is treated as stone (foreground)
+  input_size: [256, 256]
+  in_channels: 1
+  base_channels: 32
+  batch_size: 8
+  epochs: 40
+  lr: 0.0005
+  weight_decay: 0.00001
+  loss: bce_dice               # bce | dice | bce_dice
+  early_stopping_patience: 8
+  checkpoint_dir: "outputs/models/segmentation"
+
+# ---------------------------------------------------------------------------
+# Phase 6 - Feature extraction from the predicted stone mask
+# ---------------------------------------------------------------------------
+features:
+  pixel_spacing_mm: 0.7        # in-plane spacing (mm/pixel) for physical measurements
+  slice_thickness_mm: 3.0      # used for a coarse single-slice volume estimate
+  min_stone_area_px: 8         # ignore specks smaller than this after thresholding
+
+# ---------------------------------------------------------------------------
+# Phase 7 - Kidney Stone Complexity Index (KSCI) - the project novelty
+# Components: size, area, count, location, shape irregularity. Weights sum to 1.
+# ---------------------------------------------------------------------------
 ksci:
-  # Kidney Stone Complexity Index weights (Phase 4+)
-  size_weight: 0.35
-  shape_weight: 0.25
-  density_weight: 0.20
-  spatial_weight: 0.20
+  size_weight: 0.30            # largest-stone diameter
+  area_weight: 0.20            # total burden (sum of stone areas)
+  count_weight: 0.15           # number of distinct stones
+  location_weight: 0.15        # spatial position (central/hilar = harder)
+  shape_weight: 0.20           # irregularity (1 - circularity/solidity)
+  size_small_mm: 5.0           # <= scores low
+  size_large_mm: 20.0          # >= scores max
+  grade_bands:                 # KSCI 0-100 -> categorical grade
+    low: 33
+    moderate: 66
+
+deployment:
+  api_host: "0.0.0.0"
+  api_port: 8000
+  report_dir: "outputs/reports"
+  classifier_checkpoint: "outputs/models/classifier/best_model.pt"
+  segmentation_checkpoint: "outputs/models/segmentation/best_model.pt"
